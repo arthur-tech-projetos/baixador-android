@@ -151,7 +151,7 @@ fun UpdateDialog() {
     val shape = RoundedCornerShape(8.dp)
     AlertDialog(
         onDismissRequest = { if (!AppUpdater.downloading) AppUpdater.available = null },
-        containerColor = Color.White,
+        containerColor = Card,
         title = { Text("Atualização disponível", fontWeight = FontWeight.Bold, color = Ink) },
         text = {
             Column {

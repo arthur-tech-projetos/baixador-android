@@ -2,13 +2,17 @@ package br.baixador.app
 
 import android.Manifest
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
@@ -18,12 +22,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        ThemePrefs.readSystem(this)
+        applyBars(ThemePrefs.dark)
         askNotificationPermission()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
+            val dark = ThemePrefs.dark
+            LaunchedEffect(dark) { applyBars(dark) }
             BaixadorTheme { Root() }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        ThemePrefs.readSystem(this)
+    }
+
+    // ícones da barra de status/navegação e fundo da janela seguem o tema escolhido no app
+    private fun applyBars(dark: Boolean) {
+        val t = android.graphics.Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        window.setBackgroundDrawable(ColorDrawable(if (dark) 0xFF171A21.toInt() else android.graphics.Color.WHITE))
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -45,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,13 +79,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 
 // ---------- cores e fonte (iguais às do aplicativo para Windows) ----------
-val Acc = Color(0xFF2F6BFF)
-val Soft = Color(0xFFE8EFFF)
-val Line = Color(0xFFE4E8F0)
-val Ink = Color(0xFF1B2030)
-val Mute = Color(0xFF7A8296)
-val Track = Color(0xFFE8ECF4)
-val Danger = Color(0xFFD64545)
+// cada cor tem a versão clara e a escura; mudam na hora conforme ThemePrefs.dark
+private fun c(light: Long, dark: Long) = Color(if (ThemePrefs.dark) dark else light)
+val Acc: Color get() = c(0xFF2F6BFF, 0xFF4A7DFF)
+val Soft: Color get() = c(0xFFE8EFFF, 0xFF1E2B4D)
+val Line: Color get() = c(0xFFE4E8F0, 0xFF2C3240)
+val Ink: Color get() = c(0xFF1B2030, 0xFFE6E9F0)
+val Mute: Color get() = c(0xFF7A8296, 0xFF8E96AA)
+val Track: Color get() = c(0xFFE8ECF4, 0xFF2A303C)
+val Danger: Color get() = c(0xFFD64545, 0xFFFF6B6B)
+val Bg: Color get() = c(0xFFFFFFFF, 0xFF171A21)     // fundo da tela
+val Card: Color get() = c(0xFFFFFFFF, 0xFF1F232D)   // janelas e opções
 
 val Grotesk = FontFamily(
     Font(R.font.space_grotesk_regular, FontWeight.Normal),
@@ -106,12 +111,18 @@ private val Typo: Typography = Typography().let { d ->
 
 @Composable
 fun BaixadorTheme(content: @Composable () -> Unit) {
+    val scheme = if (ThemePrefs.dark) darkColorScheme(
+        primary = Acc, onPrimary = Color.White,
+        background = Bg, onBackground = Ink,
+        surface = Card, onSurface = Ink, onSurfaceVariant = Mute,
+        outline = Line, error = Danger,
+    ) else lightColorScheme(
+        primary = Acc, onPrimary = Color.White,
+        background = Bg, onBackground = Ink,
+        surface = Card, onSurface = Ink,
+    )
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Acc, onPrimary = Color.White,
-            background = Color.White, onBackground = Ink,
-            surface = Color.White, onSurface = Ink,
-        ),
+        colorScheme = scheme,
         typography = Typo,
         content = content,
     )
@@ -143,7 +154,7 @@ fun Root() {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(Bg)
             .systemBarsPadding()
             .padding(horizontal = 16.dp),
     ) {
@@ -248,10 +259,36 @@ private fun Header(ready: Boolean, updating: Boolean, error: String?, version: S
             }
             Text(s, fontSize = 11.sp, color = if (error != null) Danger else Mute)
         }
+        var themeOpen by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { themeOpen = true }, shape = R8, border = BorderStroke(1.dp, Line),
+            contentPadding = PaddingValues(horizontal = 10.dp),
+        ) { Text("Tema", color = Ink, fontSize = 12.sp) }
+        Spacer(Modifier.width(6.dp))
         OutlinedButton(
             onClick = onUpdate, enabled = ready && !updating, shape = R8, border = BorderStroke(1.dp, Line),
             contentPadding = PaddingValues(horizontal = 12.dp),
         ) { Text("Atualizar yt-dlp", color = Ink, fontSize = 12.sp) }
+        if (themeOpen) ThemeDialog { themeOpen = false }
+    }
+}
+
+// ---------- tema: padrão do celular / claro / escuro ----------
+@Composable
+private fun ThemeDialog(onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Card) {
+            Column(Modifier.padding(20.dp)) {
+                Text("Tema", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
+                Spacer(Modifier.height(12.dp))
+                listOf(ThemePrefs.SYSTEM, ThemePrefs.LIGHT, ThemePrefs.DARK).forEach { m ->
+                    OptionRow(ThemePrefs.label(m), ThemePrefs.mode == m) {
+                        ThemePrefs.set(m)
+                        onClose()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -277,7 +314,10 @@ private fun UrlBar(value: String, onChange: (String) -> Unit, onPaste: () -> Uni
             singleLine = true,
             placeholder = { Text("Cole o link do YouTube, Instagram ou TikTok", color = Mute, fontSize = 13.sp) },
             shape = R10,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Acc, unfocusedBorderColor = Line),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Acc, unfocusedBorderColor = Line, cursorColor = Acc,
+                focusedTextColor = Ink, unfocusedTextColor = Ink,
+            ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, keyboardType = KeyboardType.Uri),
             keyboardActions = KeyboardActions(onGo = { onGo() }),
         )
@@ -366,7 +406,7 @@ private fun openFile(ctx: Context, item: DownloadItem) {
 @Composable
 private fun PlaylistAskDialog(onAnswer: (Boolean?) -> Unit) {
     Dialog(onDismissRequest = { onAnswer(null) }) {
-        Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Card) {
             Column(Modifier.padding(20.dp)) {
                 Text("Vídeo de uma playlist", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
                 Spacer(Modifier.height(8.dp))
@@ -398,7 +438,7 @@ private fun PlaylistDialog(info: PlaylistInfo, onConfirm: (List<PlaylistEntry>) 
     val sel = remember { mutableStateListOf<Boolean>().apply { addAll(info.entries.map { it.available }) } }
     val count = sel.count { it }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Card) {
             Column(Modifier.padding(20.dp)) {
                 Text(
                     info.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink,
@@ -490,7 +530,7 @@ private fun FormatDialog(choice: Downloads.Choice, onConfirm: (Selection) -> Uni
     var always by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(16.dp), color = Color.White) {
+        Surface(shape = RoundedCornerShape(16.dp), color = Card) {
             Column(Modifier.padding(20.dp)) {
                 Text("Selecionar qualidade e formato", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
                 Spacer(Modifier.height(10.dp))
@@ -564,7 +604,7 @@ private fun FormatDialog(choice: Downloads.Choice, onConfirm: (Selection) -> Uni
 private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(R8)
-            .background(if (selected) Soft else Color.White)
+            .background(if (selected) Soft else Card)
             .border(1.dp, if (selected) Acc else Line, R8)
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -574,7 +614,7 @@ private fun OptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(R8).background(if (selected) Acc else Color.White)
+        Modifier.clip(R8).background(if (selected) Acc else Card)
             .border(1.dp, if (selected) Acc else Line, R8)
             .clickable { onClick() }
             .padding(horizontal = 18.dp, vertical = 8.dp),
